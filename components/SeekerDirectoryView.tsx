@@ -38,6 +38,7 @@ import {
 import { formatPledgeSummary } from "@/lib/urgentPledge";
 import { getTrustBadge } from "@/lib/verification";
 import {
+  DEFAULT_SEEKER_PROFILE,
   loadDirectoryPractitioners,
   loadLocalSeeker,
   loadVaultUserSnapshot,
@@ -52,7 +53,7 @@ type RoleFilter = "all" | PractitionerRoleKind | "urgent_now";
 
 export function SeekerDirectoryView() {
   const [snapshot, setSnapshot] = useState<VaultUserSnapshot | null>(null);
-  const [seeker, setSeeker] = useState<SeekerProfile>(() => loadLocalSeeker());
+  const [seeker, setSeeker] = useState<SeekerProfile>(DEFAULT_SEEKER_PROFILE);
   const [practitioners, setPractitioners] = useState<PractitionerProfile[]>([]);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [loading, setLoading] = useState(true);
@@ -71,6 +72,8 @@ export function SeekerDirectoryView() {
 
   useEffect(() => {
     let mounted = true;
+    const savedSeeker = loadLocalSeeker();
+    setSeeker(savedSeeker);
     Promise.all([loadVaultUserSnapshot(), loadDirectoryPractitioners()]).then(([snap, pros]) => {
       if (!mounted) return;
       setSnapshot(snap);

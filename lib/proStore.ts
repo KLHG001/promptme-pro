@@ -91,6 +91,16 @@ export const DEFAULT_PRACTITIONER_DRAFT: PractitionerProfile = {
   directoryVisible: false,
 };
 
+export const DEFAULT_SEEKER_PROFILE: SeekerProfile = {
+  alias: "Guest Explorer",
+  moodScore: 5,
+  mode: "here",
+  preferredStyles: ["direct_action", "warm_reflective"],
+  preferredChannels: ["Video", "Text"],
+  sdaDomains: ["adhd", "executive_function", "rejection_sensitivity"],
+  sourceLabel: "Interactive Nquizzy Profile",
+};
+
 export const SEED_INBOX_REQUESTS: MatchRequestItem[] = [
   {
     id: "req-seed-1",
@@ -109,7 +119,7 @@ export const SEED_INBOX_REQUESTS: MatchRequestItem[] = [
     preferredChannel: "Text",
     memberNote: "Rough week with work deadlines stacking up. Text warmup before a call would feel much safer.",
     status: "pending",
-    createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+    createdAt: "2026-12-21T16:15:00.000Z",
   },
   {
     id: "req-seed-2",
@@ -127,7 +137,7 @@ export const SEED_INBOX_REQUESTS: MatchRequestItem[] = [
     preferredChannel: "Video",
     memberNote: "Just finished Nquizzy's 6-minute check-in and want steady help building a realistic week.",
     status: "accepted",
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 14).toISOString(),
+    createdAt: "2026-12-21T04:00:00.000Z",
   },
 ];
 
@@ -151,15 +161,7 @@ function safeWrite(key: string, value: unknown) {
 }
 
 export function loadLocalSeeker(): SeekerProfile {
-  return safeRead<SeekerProfile>(LS_SEEKER, {
-    alias: "Guest Explorer",
-    moodScore: 5,
-    mode: "here",
-    preferredStyles: ["direct_action", "warm_reflective"],
-    preferredChannels: ["Video", "Text"],
-    sdaDomains: ["adhd", "executive_function", "rejection_sensitivity"],
-    sourceLabel: "Interactive Nquizzy Profile",
-  });
+  return safeRead<SeekerProfile>(LS_SEEKER, DEFAULT_SEEKER_PROFILE);
 }
 
 export function saveLocalSeeker(seeker: SeekerProfile) {

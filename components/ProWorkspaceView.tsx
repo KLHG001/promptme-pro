@@ -35,6 +35,8 @@ import {
 } from "@/lib/verification";
 import { getTierProgress, type YieldEvent, type YieldEventKey } from "@/lib/yieldPoints";
 import {
+  DEFAULT_PRACTITIONER_DRAFT,
+  SEED_INBOX_REQUESTS,
   awardLocalYieldEvent,
   loadLocalInbox,
   loadLocalPractitioner,
@@ -64,9 +66,9 @@ interface NpiApiResponse {
 
 export function ProWorkspaceView() {
   const [tab, setTab] = useState<WorkspaceTab>("inbox");
-  const [profile, setProfile] = useState<PractitionerProfile>(() => loadLocalPractitioner());
-  const [inbox, setInbox] = useState<MatchRequestItem[]>(() => loadLocalInbox());
-  const [yieldEvents, setYieldEvents] = useState<YieldEvent[]>(() => loadLocalYieldEvents());
+  const [profile, setProfile] = useState<PractitionerProfile>(DEFAULT_PRACTITIONER_DRAFT);
+  const [inbox, setInbox] = useState<MatchRequestItem[]>(SEED_INBOX_REQUESTS);
+  const [yieldEvents, setYieldEvents] = useState<YieldEvent[]>([]);
   const [snapshot, setSnapshot] = useState<VaultUserSnapshot | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -82,9 +84,14 @@ export function ProWorkspaceView() {
   const [newChannel, setNewChannel] = useState<UrgentPledgeBlock["channel"]>("both");
 
   useEffect(() => {
+    const localProfile = loadLocalPractitioner();
+    setProfile(localProfile);
+    setInbox(loadLocalInbox());
+    setYieldEvents(loadLocalYieldEvents());
+
     loadVaultUserSnapshot().then((snap) => {
       setSnapshot(snap);
-      if (snap.userId && !profile.displayName) {
+      if (snap.userId && !localProfile.displayName) {
         setProfile((prev) => ({
           ...prev,
           userId: snap.userId!,
@@ -92,7 +99,6 @@ export function ProWorkspaceView() {
         }));
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const flash = (msg: string) => {

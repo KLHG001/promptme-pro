@@ -13,16 +13,25 @@ test("isValidNpiFormat checks CMS 10-digit Luhn checksum cleanly", () => {
 });
 
 test("getTrustBadge distinguishes Verified State License, Verified Coach, and non-clinical L.E.E.", () => {
-  const lic = getTrustBadge("verified_license", "licensed");
+  const lic = getTrustBadge("verified_license", "licensed", {
+    licenseType: "MD",
+    issuingState: "CA",
+    isFoundingLee: false,
+  });
   assert.equal(lic.label, "Verified State License ✓");
+  assert.equal(lic.detailTag, "MD · CA");
   assert.equal(lic.isVerified, true);
 
   const lee = getTrustBadge("certified_lee", "lee");
   assert.equal(lee.label, "Certified L.E.E. ✓");
+  assert.equal(lee.tone, "amber");
+  assert.match(lee.scopeTag, /Non-Clinical Lived Experience Guidance/i);
   assert.match(lee.disclaimer, /non-clinical/i);
 
   const coach = getTrustBadge("verified_coach", "coach");
   assert.equal(coach.label, "Verified Coach ✓");
+  assert.equal(coach.tone, "teal");
+  assert.match(coach.scopeTag, /Non-Clinical Coaching/i);
   assert.equal(coach.isVerified, true);
 });
 
@@ -57,8 +66,8 @@ test("computeBrainFitMatch scores aligned Nquizzy SDA profile higher with transp
     sdaDomains: ["adhd", "executive_function", "reentry_advocacy"],
     sourceLabel: "Test",
   };
-  const lee = SEED_PRACTITIONERS.find((p) => p.userId === "seed-pro-marcus-vance")!;
-  const coach = SEED_PRACTITIONERS.find((p) => p.userId === "seed-pro-jordan-kim")!;
+  const lee = SEED_PRACTITIONERS.find((p) => p.userId === "seed-lee-50s-marcus")!;
+  const coach = SEED_PRACTITIONERS.find((p) => p.userId === "seed-coach-jordan-kim")!;
 
   const leeScore = computeBrainFitMatch(seeker, lee, new Date("2026-12-22T01:30:00.000Z"));
   const coachScore = computeBrainFitMatch(seeker, coach, new Date("2026-12-22T01:30:00.000Z"));
@@ -66,6 +75,18 @@ test("computeBrainFitMatch scores aligned Nquizzy SDA profile higher with transp
   assert.ok(leeScore.overallScore > coachScore.overallScore);
   assert.ok(leeScore.reasons.some((r) => r.includes("Love (1–4)")));
   assert.ok(leeScore.activeUrgentBlock !== null);
+});
+
+test("SEED_PRACTITIONERS compiles Founding 5 LEE seats, Coaches, and State-Licensed Pros", () => {
+  const lees = SEED_PRACTITIONERS.filter((p) => p.roleKind === "lee");
+  const coaches = SEED_PRACTITIONERS.filter((p) => p.roleKind === "coach");
+  const licensed = SEED_PRACTITIONERS.filter((p) => p.roleKind === "licensed");
+
+  assert.equal(lees.length, 5);
+  assert.equal(coaches.length, 3);
+  assert.equal(licensed.length, 3);
+  assert.ok(lees.some((l) => l.seatBadge === "20s Voice"));
+  assert.ok(lees.some((l) => l.seatBadge?.includes("Bridge-Supported")));
 });
 
 test("getTierProgress computes Explorer -> Educator -> Founding Pro milestones", () => {

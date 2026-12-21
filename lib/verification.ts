@@ -75,16 +75,29 @@ export function isValidNpiFormat(raw: string): boolean {
 
 export interface TrustBadgeInfo {
   label: string;
+  scopeTag: string;
+  detailTag?: string;
   tone: "emerald" | "teal" | "amber" | "slate";
   isVerified: boolean;
   disclaimer: string;
 }
 
-export function getTrustBadge(status: VerificationStatus, roleKind: PractitionerRoleKind): TrustBadgeInfo {
+export function getTrustBadge(
+  status: VerificationStatus,
+  roleKind: PractitionerRoleKind,
+  credential?: Pick<CredentialRecord, "licenseType" | "issuingState" | "isFoundingLee">,
+): TrustBadgeInfo {
+  const licenseDetail =
+    credential?.licenseType && credential?.issuingState
+      ? `${credential.licenseType} · ${credential.issuingState}`
+      : undefined;
+
   switch (status) {
     case "verified_license":
       return {
         label: "Verified State License ✓",
+        scopeTag: licenseDetail ? `Clinical & Medical · ${licenseDetail}` : "State-Licensed Clinical Care",
+        detailTag: licenseDetail,
         tone: "emerald",
         isVerified: true,
         disclaimer: "Active NPI & state license reviewed. Independent licensed practitioner.",
@@ -92,6 +105,7 @@ export function getTrustBadge(status: VerificationStatus, roleKind: Practitioner
     case "verified_coach":
       return {
         label: "Verified Coach ✓",
+        scopeTag: "Non-Clinical Coaching",
         tone: "teal",
         isVerified: true,
         disclaimer: "Coaching & practical strategy support — non-clinical guidance.",
@@ -99,13 +113,17 @@ export function getTrustBadge(status: VerificationStatus, roleKind: Practitioner
     case "certified_lee":
       return {
         label: "Certified L.E.E. ✓",
-        tone: "teal",
+        scopeTag: "Non-Clinical Lived Experience Guidance",
+        tone: "amber",
         isVerified: true,
-        disclaimer: "Non-clinical Lived Experience Expert (3F Strategies / FreeWay thru LeeWay) — not therapy or medical care.",
+        disclaimer:
+          "Non-clinical Lived Experience Expert (3F Strategies / FreeWay thru LeeWay) — not therapy or medical care.",
       };
     case "npi_matched_pending_board":
       return {
         label: "NPI Matched · State Review Pending",
+        scopeTag: licenseDetail ? `Pending State Check · ${licenseDetail}` : "Pending State Board Check",
+        detailTag: licenseDetail,
         tone: "amber",
         isVerified: false,
         disclaimer: "CMS NPPES active NPI confirmed; final state board cross-check queued.",
@@ -118,6 +136,10 @@ export function getTrustBadge(status: VerificationStatus, roleKind: Practitioner
             : roleKind === "coach"
               ? "Coach Verification Pending"
               : "Pending Verification",
+        scopeTag:
+          roleKind === "licensed"
+            ? "Clinical Verification Queued"
+            : "Non-Clinical Verification Queued",
         tone: "amber",
         isVerified: false,
         disclaimer: "Submitted credentials are in admin review before public directory listing.",
@@ -125,6 +147,7 @@ export function getTrustBadge(status: VerificationStatus, roleKind: Practitioner
     default:
       return {
         label: "Unverified Draft",
+        scopeTag: "Draft Profile",
         tone: "slate",
         isVerified: false,
         disclaimer: "Complete onboarding & credential verification to earn a public trust badge.",

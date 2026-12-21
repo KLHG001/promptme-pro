@@ -37,6 +37,7 @@ import {
 } from "@/lib/matching";
 import { formatPledgeSummary } from "@/lib/urgentPledge";
 import { getTrustBadge } from "@/lib/verification";
+import { getTierProgress } from "@/lib/yieldPoints";
 import {
   DEFAULT_SEEKER_PROFILE,
   loadDirectoryPractitioners,
@@ -49,13 +50,21 @@ import {
 import { resolveLrmOrigin, resolveNquizzyOrigin } from "@/lib/supabase/client";
 import { SafetyGuardrailBanner } from "@/components/SafetyGuardrailBanner";
 
-type RoleFilter = "all" | PractitionerRoleKind | "urgent_now";
+type RoleFilter = "all" | PractitionerRoleKind;
+
+const FOUR_LANE_TABS: Array<{ id: RoleFilter; label: string; sub: string }> = [
+  { id: "all", label: "All Guides & Pros", sub: "Live Urgent + Brain-Fit %" },
+  { id: "lee", label: "Certified LEEs (Lived Experience)", sub: "Non-licensed Explorers, Educators & Entrepreneurs" },
+  { id: "coach", label: "Coaches", sub: "Non-licensed ADHD, Exec Function & Life" },
+  { id: "licensed", label: "Licensed Therapists & Doctors", sub: "State-licensed clinical & medical" },
+];
 
 export function SeekerDirectoryView() {
   const [snapshot, setSnapshot] = useState<VaultUserSnapshot | null>(null);
   const [seeker, setSeeker] = useState<SeekerProfile>(DEFAULT_SEEKER_PROFILE);
   const [practitioners, setPractitioners] = useState<PractitionerProfile[]>([]);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+  const [urgentOnly, setUrgentOnly] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [introTarget, setIntroTarget] = useState<{
@@ -132,14 +141,19 @@ export function SeekerDirectoryView() {
       .map((pro) => ({
         pro,
         match: computeBrainFitMatch(seeker, pro, now),
-        badge: getTrustBadge(pro.verificationStatus, pro.roleKind),
+        badge: getTrustBadge(pro.verificationStatus, pro.roleKind, pro.credential),
+        tier: getTierProgress(pro.yieldPoints),
       }))
       .filter(({ pro, match }) => {
-        if (roleFilter === "urgent_now") return match.activeUrgentBlock !== null;
-        if (roleFilter !== "all") return pro.roleKind === roleFilter;
+        if (roleFilter !== "all" && pro.roleKind !== roleFilter) return false;
+        if (urgentOnly && match.activeUrgentBlock === null) return false;
         return true;
       })
       .sort((a, b) => {
+        // Primary: Live Urgent Availability first, then Brain-Fit Match %, then Featured Boost
+        const aUrgent = a.match.activeUrgentBlock ? 1 : 0;
+        const bUrgent = b.match.activeUrgentBlock ? 1 : 0;
+        if (bUrgent !== aUrgent) return bUrgent - aUrgent;
         if (b.match.overallScore !== a.match.overallScore) {
           return b.match.overallScore - a.match.overallScore;
         }
@@ -148,7 +162,7 @@ export function SeekerDirectoryView() {
         }
         return b.pro.yieldPoints - a.pro.yieldPoints;
       });
-  }, [practitioners, seeker, roleFilter]);
+  }, [practitioners, seeker, roleFilter, urgentOnly]);
 
   const activeMoodMeta = MOOD_MODES.find((m) => m.id === seeker.mode) ?? MOOD_MODES[1];
 
@@ -188,16 +202,16 @@ export function SeekerDirectoryView() {
           <div className="max-w-2xl space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-cranberry/20 bg-cranberry/10 px-3 py-1 text-xs font-semibold text-cranberry">
               <Sparkles className="h-3.5 w-3.5" />
-              Track 3 · Mirrored Nquizzy Brain-to-Brain Matching
+              Track 3 · Unified Guides &amp; Professionals Directory
             </div>
             <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-              Find a clinician, ADHD coach, or Certified L.E.E. who fits how your brain works.
+              Find a Certified L.E.E., ADHD Coach, Therapist, or Doctor who fits how your brain works.
             </h1>
             <p className="text-sm leading-relaxed text-ink-soft sm:text-base">
-              We ask practitioners the exact mirror of your Nquizzy onboarding—how they pace{" "}
-              <strong>Love (1–4)</strong>, <strong>Here (5–6)</strong>, and{" "}
-              <strong>Live (7–10)</strong> days, how directly they talk, and what they&apos;ve lived
-              through.
+              Non-licensed lived-experience guides, practical coaches, and state-licensed clinical
+              or medical professionals compiled into one transparent directory—every card clearly
+              marked with clinical vs. non-clinical scope and ranked by live urgent availability +
+              Brain-Fit %.
             </p>
           </div>
 
@@ -273,7 +287,7 @@ export function SeekerDirectoryView() {
               Your Live Brain-Fit Inputs ({seeker.sourceLabel})
             </h2>
             <p className="text-xs text-ink-soft">
-              Adjust your current state, preferred style, or Nquizzy focus areas to re-rank matches instantly.
+              Adjust your arrival mode, preferred style, or Nquizzy focus areas to re-rank matches instantly.
             </p>
           </div>
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${activeMoodMeta.badgeClass}`}>
@@ -282,7 +296,6 @@ export function SeekerDirectoryView() {
         </div>
 
         <div className="mt-4 grid gap-5 md:grid-cols-3">
-          {/* 1. Mood Band */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
               1. How You&apos;re Arriving Today
@@ -309,7 +322,6 @@ export function SeekerDirectoryView() {
             </div>
           </div>
 
-          {/* 2. Communication Style */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
               2. Communication Style
@@ -336,13 +348,12 @@ export function SeekerDirectoryView() {
             </div>
           </div>
 
-          {/* 3. Nquizzy SDA Domains */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
               3. Nquizzy Focus Areas (Pick up to 5)
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {NEURO_DOMAINS.slice(0, 8).map((dom) => {
+              {NEURO_DOMAINS.slice(0, 10).map((dom) => {
                 const active = seeker.sdaDomains.includes(dom.id);
                 return (
                   <button
@@ -365,62 +376,90 @@ export function SeekerDirectoryView() {
         </div>
       </section>
 
-      {/* Filter Pills */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-soft">
-            <Filter className="h-3.5 w-3.5" /> Filter:
-          </span>
-          {(
-            [
-              { id: "all", label: "All Verified Matches" },
-              { id: "licensed", label: "Licensed Pros" },
-              { id: "coach", label: "ADHD Coaches" },
-              { id: "lee", label: "Certified L.E.E.s" },
-              { id: "urgent_now", label: "Available Now (Urgent)" },
-            ] as const
-          ).map((f) => (
+      {/* Four-Lane Unified Filter Bar */}
+      <section className="mt-6 space-y-3" aria-label="Directory category filters">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            <Filter className="h-3.5 w-3.5" />
+            Four-Lane Unified Directory
+          </div>
+          <div className="flex items-center gap-3">
             <button
-              key={f.id}
               type="button"
-              onClick={() => setRoleFilter(f.id)}
-              className={`min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                roleFilter === f.id
-                  ? "border-cranberry bg-cranberry text-white shadow-sm"
-                  : "border-ink/15 bg-paper text-ink-soft hover:bg-warm-mid/60"
+              onClick={() => setUrgentOnly((v) => !v)}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                urgentOnly
+                  ? "border-emerald-400 bg-emerald-50 text-emerald-900"
+                  : "border-ink/15 bg-paper text-ink-soft hover:bg-warm-mid/40"
               }`}
             >
-              {f.label}
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  urgentOnly ? "animate-pulse bg-emerald-500" : "bg-ink/25"
+                }`}
+              />
+              Available Now Only
             </button>
-          ))}
+            <span className="text-xs text-ink-soft">
+              Showing <strong>{ranked.length}</strong> matches
+            </span>
+          </div>
         </div>
-        <span className="text-xs text-ink-soft">
-          Showing <strong>{ranked.length}</strong> brain-fit matches
-        </span>
-      </div>
 
-      {/* Directory Grid */}
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {FOUR_LANE_TABS.map((lane) => {
+            const active = roleFilter === lane.id;
+            return (
+              <button
+                key={lane.id}
+                type="button"
+                onClick={() => setRoleFilter(lane.id)}
+                className={`flex min-h-[64px] flex-col items-start justify-center rounded-2xl border px-4 py-3 text-left transition ${
+                  active
+                    ? "border-cranberry bg-cranberry text-white shadow-sm"
+                    : "border-ink/15 bg-paper text-ink hover:bg-warm-mid/50"
+                }`}
+              >
+                <span className="text-xs font-semibold sm:text-sm">{lane.label}</span>
+                <span
+                  className={`mt-0.5 text-[11px] leading-snug ${
+                    active ? "text-white/85" : "text-ink-soft"
+                  }`}
+                >
+                  {lane.sub}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Compiled Directory Grid */}
       {loading ? (
         <div className="pro-card mt-6 p-12 text-center text-sm text-ink-soft">
-          Calculating Brain-Fit scores from MasterVault…
+          Compiling Certified L.E.E.s, Coaches, Therapists &amp; Doctors…
         </div>
       ) : ranked.length === 0 ? (
         <div className="pro-card mt-6 p-10 text-center text-sm text-ink-soft">
-          No practitioners match this filter right now. Try switching back to All Verified Matches.
+          No practitioners match this filter right now. Try disabling &ldquo;Available Now Only&rdquo;
+          or switching back to <strong>All Guides &amp; Pros</strong>.
         </div>
       ) : (
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          {ranked.map(({ pro, match, badge }) => {
+          {ranked.map(({ pro, match, badge, tier }) => {
             const pledgeSummary = formatPledgeSummary(pro.urgentPledges);
             const hasUrgent = pro.urgentPledges.some((b) => b.isActive);
             const badgeToneClass =
               badge.tone === "emerald"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                 : badge.tone === "teal"
-                  ? "border-teal/30 bg-teal/10 text-teal"
+                  ? "border-teal/35 bg-teal/10 text-teal"
                   : badge.tone === "amber"
-                    ? "border-amber-200 bg-amber-50 text-amber-900"
+                    ? "border-amber-300 bg-amber-50 text-amber-900"
                     : "border-ink/15 bg-cream text-ink-soft";
+
+            const leeTierLabel =
+              tier.tier === "Founding Pro" ? "Entrepreneur / Founding L.E.E." : tier.tier;
 
             return (
               <article
@@ -428,16 +467,41 @@ export function SeekerDirectoryView() {
                 className="pro-card flex flex-col justify-between p-5 transition hover:border-cranberry/35 sm:p-6"
               >
                 <div>
-                  {/* Top Row: Badge + Match Score */}
+                  {/* Distinct Trust & Scope Badges + Brain-Fit Match % */}
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeToneClass}`}
                         >
                           <Shield className="h-3 w-3" />
                           {badge.label}
                         </span>
+
+                        {pro.roleKind === "licensed" && badge.detailTag && (
+                          <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+                            {badge.detailTag}
+                          </span>
+                        )}
+
+                        {pro.roleKind === "lee" && (
+                          <span className="rounded-full border border-amber-300 bg-amber-100/70 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                            {leeTierLabel}
+                          </span>
+                        )}
+
+                        {pro.seatBadge && (
+                          <span className="rounded-full border border-ink/15 bg-cream px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+                            {pro.seatBadge}
+                          </span>
+                        )}
+
+                        {pro.roleKind === "coach" && pro.specialtyTag && (
+                          <span className="rounded-full border border-teal/25 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal">
+                            {pro.specialtyTag}
+                          </span>
+                        )}
+
                         {match.activeUrgentBlock && (
                           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
@@ -445,6 +509,12 @@ export function SeekerDirectoryView() {
                           </span>
                         )}
                       </div>
+
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                        {badge.scopeTag}
+                        {pro.roleKind === "lee" && pro.specialtyTag ? ` · ${pro.specialtyTag}` : ""}
+                      </p>
+
                       <h3 className="font-serif text-xl font-medium text-ink">{pro.displayName}</h3>
                       <p className="text-sm font-medium text-cranberry">{pro.headline}</p>
                     </div>

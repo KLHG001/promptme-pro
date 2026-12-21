@@ -205,6 +205,30 @@ export function MirroredIntakeWizard({ profile, onSave }: MirroredIntakeWizardPr
                 className="mt-1.5 w-full rounded-xl border border-ink/15 bg-cream px-3.5 py-2.5 text-sm outline-none focus:border-cranberry"
               />
             </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                {draft.roleKind === "lee"
+                  ? "Decade / L.E.E. Seat Badge (Optional)"
+                  : "Specialty Focus Tag (Optional)"}
+              </label>
+              <input
+                type="text"
+                value={draft.roleKind === "lee" ? draft.seatBadge || "" : draft.specialtyTag || ""}
+                onChange={(e) =>
+                  setDraft(
+                    draft.roleKind === "lee"
+                      ? { ...draft, seatBadge: e.target.value }
+                      : { ...draft, specialtyTag: e.target.value },
+                  )
+                }
+                placeholder={
+                  draft.roleKind === "lee"
+                    ? "e.g. 40s Voice or Bridge-Supported L.E.E."
+                    : "e.g. Executive Function Coach or Adult ADHD Psychiatry"
+                }
+                className="mt-1.5 w-full rounded-xl border border-ink/15 bg-cream px-3.5 py-2.5 text-sm outline-none focus:border-cranberry"
+              />
+            </div>
           </div>
 
           <div>

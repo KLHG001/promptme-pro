@@ -776,23 +776,7 @@ export function ProWorkspaceView() {
             </div>
           )}
 
-          {/* Admin Review Checkoff / Workflow Preview */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-cream p-4">
-            <div className="text-xs text-ink-soft">
-              <strong className="text-ink">3F Admin Verification Gate:</strong> Once NPI / state
-              board or Founding L.E.E. standing is confirmed, approve below to unlock the public
-              verified badge &amp; +250 Yield Points.
-            </div>
-            <button
-              type="button"
-              onClick={handleAdminApproveToggle}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-            >
-              <ShieldCheck className="h-4 w-4 text-emerald-700" />
-              Mark Approved ({getTrustBadge(profile.roleKind === "licensed" ? "verified_license" : profile.roleKind === "coach" ? "verified_coach" : "certified_lee", profile.roleKind).label})
-            </button>
-          </div>
-        </section>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-cream p-4 text-xs text-ink-soft"><span><strong className="text-ink">Verification Status:</strong> Credentials are reviewed privately by 3F Strategies before public directory listing.</span><a href="https://promptmevault.com" className="font-semibold text-cranberry underline">Open PromptMe Vault Hub Tools ↗</a></div></section>
       )}
 
       {/* TAB 4 — URGENT TEXT/CALL PLEDGE SCHEDULER & YIELD POINTS */}
